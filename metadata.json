@@ -1,0 +1,6 @@
+{
+  "name": "TwinDeck",
+  "description": "Multi-instance launcher, split-screen pair manager, and AFK guard timer for Roblox using Android profiles and multi-window APIs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

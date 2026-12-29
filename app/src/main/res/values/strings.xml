@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">TwinDeck</string>
+    <string name="app_tagline">Roblox multi-instance deck</string>
+
+    <string name="nav_deck">Deck</string>
+    <string name="nav_pairs">Pairs</string>
+    <string name="nav_profiles">Profiles</string>
+    <string name="nav_log">Log</string>
+
+    <string name="action_new_instance">New Profile</string>
+    <string name="action_new_pair">New Pair</string>
+    <string name="action_launch">Launch</string>
+    <string name="action_split">Split</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_refresh">Refresh Scan</string>
+    <string name="action_clear_log">Clear History</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="action_install_roblox">Get Roblox</string>
+
+    <string name="empty_instances_title">Your deck is ready</string>
+    <string name="empty_instances_body">Create launcher cards tied to your Personal, Work, or Private Space profiles, or save direct Place IDs and private server links.</string>
+    <string name="empty_instances_starter">Add Starter Profile</string>
+    <string name="empty_pairs_title">No dual-launch pairs yet</string>
+    <string name="empty_pairs_body">Pair two instance profiles to launch them side-by-side in split-screen or freeform windows with a safe staggered delay.</string>
+    <string name="empty_log_title">No launch activity yet</string>
+    <string name="empty_log_body">Every instance launch, split-screen pair, and fallback event will appear here.</string>
+
+    <string name="cd_hero_banner">TwinDeck dual gaming display artwork</string>
+    <string name="cd_empty_instances">Stacked gaming profile deck illustration</string>
+    <string name="cd_add_instance">Create new instance profile</string>
+    <string name="cd_add_pair">Create new dual-launch pair</string>
+    <string name="cd_refresh_scan">Rescan device profiles and Roblox packages</string>
+    <string name="cd_instance_options">Instance options menu</string>
+    <string name="cd_pin_instance">Pin or unpin instance</string>
+    <string name="cd_timer_play">Start or pause AFK timer</string>
+    <string name="cd_timer_reset">Reset AFK timer</string>
+</resources>
