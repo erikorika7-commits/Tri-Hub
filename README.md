@@ -7,7 +7,7 @@ TwinDeck is an Android multi-instance launcher, split-screen pair manager, and A
 This repository includes two GitHub Actions workflows:
 
 - **CI Debug APK (`.github/workflows/ci-apk.yml`):** Automatically runs unit tests and builds an installable `TwinDeck-debug-*.apk` artifact on every push to `main` or `master` (no secrets required—download from **Actions -> Build CI APK -> Artifacts**).
-- **Signed Release APK (`.github/workflows/release-apk.yml`):** Runs unit tests, builds a signed release APK, generates a SHA-256 checksum, and attaches both files to a GitHub Release whenever a `v*` tag is pushed (or when triggered manually via **Actions -> Build & Release APK -> Run workflow**).
+- **Signed Release APK (`.github/workflows/release-apk.yml`):** Runs unit tests, builds a signed release APK when signing secrets are configured (or falls back to a `-debug-signed.apk` if secrets are unset), generates a SHA-256 checksum, and attaches both files to a GitHub Release whenever a `v*` tag is pushed (or when triggered manually via **Actions -> Build & Release APK -> Run workflow**).
 
 ### 1. Generate a Release Keystore (One-Time)
 

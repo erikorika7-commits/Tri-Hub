@@ -26,6 +26,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Restore debug keystore
+        run: |
+          if [ -s debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore || true
+          fi
+          if ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
@@ -47,10 +74,15 @@ jobs:
           fi
           mkdir -p dist
           cp "$APK_SRC" "dist/TwinDeck-debug-${{ github.run_number }}.apk"
+          (cd dist && sha256sum "TwinDeck-debug-${{ github.run_number }}.apk" > "TwinDeck-debug-${{ github.run_number }}.apk.sha256")
+
+      - name: Clean up debug keystore
+        if: always()
+        run: rm -f debug.keystore
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: TwinDeck-debug-apk
-          path: dist/*.apk
+          path: dist/*
           if-no-files-found: error

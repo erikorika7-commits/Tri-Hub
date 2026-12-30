@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build-release-apk:
-    name: Build Signed Release APK
+    name: Build Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -33,37 +33,55 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Restore debug keystore
+        run: |
+          if [ -s debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore || true
+          fi
+          if ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null 2>&1; then
+            rm -f debug.keystore
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Validate release signing secrets
+      - name: Check signing configuration
+        id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          missing=0
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Missing GitHub Secret: KEYSTORE_BASE64"
-            missing=1
-          fi
-          if [ -z "$STORE_PASSWORD" ]; then
-            echo "::error::Missing GitHub Secret: STORE_PASSWORD"
-            missing=1
-          fi
-          if [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing GitHub Secret: KEY_PASSWORD"
-            missing=1
-          fi
-          if [ "$missing" -ne 0 ]; then
-            echo "Configure KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
-            exit 1
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "use_release_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Release signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) are not set. Falling back to debug-signed APK."
+            echo "use_release_signing=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Decode release keystore
+        if: steps.signing.outputs.use_release_signing == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -83,17 +101,23 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build signed release APK
+        if: steps.signing.outputs.use_release_signing == 'true'
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon
 
+      - name: Build debug-signed fallback APK
+        if: steps.signing.outputs.use_release_signing != 'true'
+        run: ./gradlew :app:assembleDebug --no-daemon
+
       - name: Package APK and SHA-256 checksum
         env:
           INPUT_LABEL: ${{ inputs.release_tag }}
           REF_NAME: ${{ github.ref_name }}
           RUN_NUMBER: ${{ github.run_number }}
+          RELEASE_SIGNED: ${{ steps.signing.outputs.use_release_signing }}
         run: |
           if [ -n "$INPUT_LABEL" ]; then
             VERSION_LABEL="$(printf '%s' "$INPUT_LABEL" | tr -cd 'A-Za-z0-9._-')"
@@ -104,21 +128,27 @@ jobs:
           fi
           VERSION_LABEL="${VERSION_LABEL:-manual-${RUN_NUMBER}}"
 
-          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ "$RELEASE_SIGNED" = "true" ]; then
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            OUT_APK="TwinDeck-${VERSION_LABEL}.apk"
+          else
+            APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+            OUT_APK="TwinDeck-${VERSION_LABEL}-debug-signed.apk"
+          fi
+
           if [ ! -f "$APK_SRC" ]; then
-            echo "::error::Expected release APK not found at $APK_SRC"
+            echo "::error::Expected APK not found at $APK_SRC"
             exit 1
           fi
 
           mkdir -p dist
-          OUT_APK="TwinDeck-${VERSION_LABEL}.apk"
           cp "$APK_SRC" "dist/${OUT_APK}"
           (cd dist && sha256sum "${OUT_APK}" > "${OUT_APK}.sha256")
           echo "VERSION_LABEL=${VERSION_LABEL}" >> "$GITHUB_ENV"
 
-      - name: Clean up temporary keystore
+      - name: Clean up temporary keystores
         if: always()
-        run: rm -f "${{ runner.temp }}/my-upload-key.jks"
+        run: rm -f "${{ runner.temp }}/my-upload-key.jks" debug.keystore
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -131,8 +161,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/TwinDeck-${{ env.VERSION_LABEL }}.apk
-            dist/TwinDeck-${{ env.VERSION_LABEL }}.apk.sha256
+          files: dist/*
           generate_release_notes: true
           fail_on_unmatched_files: true
